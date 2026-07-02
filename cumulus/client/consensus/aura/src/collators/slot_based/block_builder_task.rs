@@ -959,6 +959,10 @@ where
 			return Ok(None);
 		};
 
+		// Capture the parent's head before advancing to the freshly-built block; used to anchor the
+		// stored resubmission PVD's `parent_head` on this block's actual para parent.
+		let built_on_head = parent_header.encode();
+
 		parent_hash = built_block.block.header().hash();
 		parent_header = built_block.block.header().clone();
 
@@ -980,15 +984,20 @@ where
 		let time_ms = now_unix_ms();
 		let proof = Arc::new(built_block.proof);
 		if let Some(relay_parent_session) = session {
-			// Store the authoring PVD as-is; `unincluded_segment::build_entry` re-anchors
-			// `parent_head` on the block's actual para parent at hydration time.
+			// Anchor the stored PVD's `parent_head` on this block's actual para parent. The
+			// authoring PVD's `parent_head` is the segment tip (the first block's parent), stale
+			// for deeper blocks in the bundle; segment hydration consumes the stored PVD as-is.
+			let pvd = PersistedValidationData {
+				parent_head: built_on_head.into(),
+				..validation_data.clone()
+			};
 			prepare_resubmission_aux_data::<Block>(
 				parent_hash,
 				time_ms,
 				proof.clone(),
 				relay_parent_header.clone(),
 				relay_parent_session,
-				validation_data.clone(),
+				pvd,
 				core_info.selector,
 			)
 			.for_each(|(k, v)| {
