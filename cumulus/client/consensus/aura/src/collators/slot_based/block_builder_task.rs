@@ -987,9 +987,13 @@ where
 			// Anchor the stored PVD's `parent_head` on this block's actual para parent. The
 			// authoring PVD's `parent_head` is the segment tip (the first block's parent), stale
 			// for deeper blocks in the bundle; segment hydration consumes the stored PVD as-is.
+			// The other fields are `Copy`, so read them by copy — no clone of the reused
+			// `validation_data` (and no wasted clone of its overridden `parent_head`).
 			let pvd = PersistedValidationData {
 				parent_head: built_on_head.into(),
-				..validation_data.clone()
+				relay_parent_number: validation_data.relay_parent_number,
+				relay_parent_storage_root: validation_data.relay_parent_storage_root,
+				max_pov_size: validation_data.max_pov_size,
 			};
 			prepare_resubmission_aux_data::<Block>(
 				parent_hash,
