@@ -12,7 +12,7 @@ use sp_keyring::Sr25519Keyring;
 
 impl SubstrateCli for Cli {
 	fn impl_name() -> String {
-		"Substrate Node".into()
+		"DP Chain Node".into()
 	}
 
 	fn impl_version() -> String {
@@ -23,14 +23,12 @@ impl SubstrateCli for Cli {
 		env!("CARGO_PKG_DESCRIPTION").into()
 	}
 
-	fn author() -> String {
-		env!("CARGO_PKG_AUTHORS").into()
-	}
-
-	fn support_url() -> String {
-		"support.anonymous.an".into()
-	}
-
+        fn author() -> String {
+               "DP Chain Core Team".into()
+        }
+        fn support_url() -> String {
+               "https://github.com/dineshjoshi-technologies/dpchain/issues".into()
+        }
 	fn copyright_start_year() -> i32 {
 		2017
 	}
