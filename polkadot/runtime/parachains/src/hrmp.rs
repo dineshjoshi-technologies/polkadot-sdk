@@ -1239,10 +1239,16 @@ impl<T: Config> Pallet<T> {
 	/// `max_hrmp_num_per_candidate` is the per-candidate HRMP message limit; it is
 	/// read from the candidate's session snapshot by the caller so this check stays
 	/// consistent with the configuration the collator used.
+	///
+	/// `already_sent` is the per-recipient `(msg_count, total_bytes)` already committed to each
+	/// channel by earlier candidates of the same para in the unincluded segment (backed but not
+	/// yet included). It is added on top of the current channel state so the cumulative channel
+	/// limits are enforced across an elastic-scaling chain of candidates.
 	pub(crate) fn check_outbound_hrmp(
 		max_hrmp_num_per_candidate: u32,
 		sender: ParaId,
 		out_hrmp_msgs: &[OutboundHrmpMessage<ParaId>],
+		already_sent: &BTreeMap<ParaId, (u32, u32)>,
 	) -> Result<(), OutboundHrmpAcceptanceErr> {
 		if out_hrmp_msgs.len() as u32 > max_hrmp_num_per_candidate {
 			return Err(OutboundHrmpAcceptanceErr::MoreMessagesThanPermitted {
@@ -1282,7 +1288,15 @@ impl<T: Config> Pallet<T> {
 				});
 			}
 
-			let new_total_size = channel.total_size + out_msg.data.len() as u32;
+			// Usage already committed to this channel by earlier candidates of the same para in
+			// the unincluded segment. The channel state read above only reflects included
+			// candidates, so this offset is what enforces the cumulative channel limits across an
+			// elastic-scaling chain.
+			let (extra_count, extra_size) =
+				already_sent.get(&out_msg.recipient).copied().unwrap_or((0, 0));
+
+			let new_total_size =
+				channel.total_size.saturating_add(extra_size).saturating_add(msg_size);
 			if new_total_size > channel.max_total_size {
 				return Err(OutboundHrmpAcceptanceErr::TotalSizeExceeded {
 					idx,
@@ -1291,7 +1305,7 @@ impl<T: Config> Pallet<T> {
 				});
 			}
 
-			let new_msg_count = channel.msg_count + 1;
+			let new_msg_count = channel.msg_count.saturating_add(extra_count).saturating_add(1);
 			if new_msg_count > channel.max_capacity {
 				return Err(OutboundHrmpAcceptanceErr::CapacityExceeded {
 					idx,

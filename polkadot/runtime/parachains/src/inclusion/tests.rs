@@ -2958,7 +2958,9 @@ fn cross_session_relay_parent_v3() {
 		// verify_backed_candidate uses version() which correctly identifies this as V3
 		// and looks up the relay parent in session 4's DoubleMap via session_index().
 		let check_ctx = CandidateCheckContext::<Test>::new(None);
-		let result = check_ctx.verify_backed_candidate(&candidate, parent_head);
+		let mut segment_usage = Default::default();
+		let result =
+			check_ctx.verify_backed_candidate(&candidate, parent_head, &mut segment_usage);
 		assert!(result.is_ok(), "V3 cross-session relay parent should succeed");
 		assert_eq!(result.unwrap(), old_relay_parent_number);
 	});
@@ -2996,7 +2998,9 @@ fn cross_session_relay_parent_pruned_session_fails() {
 		let parent_head = paras::Heads::<Test>::get(chain_a).unwrap_or_default();
 
 		let check_ctx = CandidateCheckContext::<Test>::new(None);
-		let result = check_ctx.verify_backed_candidate(&candidate, parent_head);
+		let mut segment_usage = Default::default();
+		let result =
+			check_ctx.verify_backed_candidate(&candidate, parent_head, &mut segment_usage);
 		assert_matches!(result, Err(Error::<Test>::DisallowedRelayParent));
 	});
 }
@@ -3042,7 +3046,9 @@ fn cross_session_relay_parent_wrong_session_index_fails() {
 
 		// Should fail: relay parent is in session 4 but descriptor says session 5.
 		let check_ctx = CandidateCheckContext::<Test>::new(None);
-		let result = check_ctx.verify_backed_candidate(&candidate, parent_head);
+		let mut segment_usage = Default::default();
+		let result =
+			check_ctx.verify_backed_candidate(&candidate, parent_head, &mut segment_usage);
 		assert_matches!(result, Err(Error::<Test>::DisallowedRelayParent));
 	});
 }
@@ -3186,8 +3192,9 @@ fn verify_backed_candidate_rejects_oversized_new_validation_code() {
 		let parent_head = paras::Heads::<Test>::get(chain_a).unwrap_or_default();
 
 		let check_ctx = CandidateCheckContext::<Test>::new(None);
+		let mut segment_usage = Default::default();
 		assert_matches!(
-			check_ctx.verify_backed_candidate(&candidate, parent_head),
+			check_ctx.verify_backed_candidate(&candidate, parent_head, &mut segment_usage),
 			Err(Error::<Test>::NewCodeTooLarge)
 		);
 	});
